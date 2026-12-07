@@ -4,7 +4,8 @@ on:
     - cron: '17 3 * * *'   # chaque nuit vers 4 h (heure de Paris)
   workflow_dispatch: {}     # bouton « Run workflow » pour lancer à la main
   push:
-    branches: [refonte-extraction-produits]   # test : import à chaque publication du brouillon
+    branches: [refonte-extraction-produits]   # test : import quand le script d'import change
+    paths: ['scripts/**', 'lib/cle.js']
 jobs:
   import:
     runs-on: ubuntu-latest

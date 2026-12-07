@@ -29,7 +29,8 @@ export default async function handler(req, res) {
 
   // 0. Partenaire Effinity : catalogue d'abord (instantané, jamais bloqué) + lien affilié
   let partenaire = null;
-  try { partenaire = await partenaireDe(n.domain); } catch (e) { /* Supabase indisponible : on continue */ }
+  let catalogueErreur = null;
+  try { partenaire = await partenaireDe(n.domain); } catch (e) { catalogueErreur = String(e.message).slice(0, 200); }
   const urlAffiliee = partenaire ? lienAffilie(partenaire, n.url) : null;
   if (partenaire) {
     try {
@@ -42,7 +43,7 @@ export default async function handler(req, res) {
           source: 'catalogue', missing: c.image ? [] : ['image'], ms: Date.now() - t0,
         });
       }
-    } catch (e) { /* on continue avec la lecture directe */ }
+    } catch (e) { catalogueErreur = String(e.message).slice(0, 200); }
   }
 
   // 1. Lecture directe (gratuite)
@@ -50,7 +51,7 @@ export default async function handler(req, res) {
   const blocked = looksBlocked(d.status, d.html);
   let product = blocked ? { title: null, image: null, price: null, currency: null } : extractProduct(d.html, d.finalUrl);
   let source = blocked ? null : 'direct';
-  let detail = { httpStatus: d.status, blocked, parsedFrom: product.sources || [], error: d.error };
+  let detail = { httpStatus: d.status, blocked, parsedFrom: product.sources || [], error: d.error, catalogue: partenaire ? 'partenaire' : (catalogueErreur || (process.env.SUPABASE_URL ? 'non partenaire' : 'SUPABASE_URL absente')) };
 
   // 2. Service anti-bot en secours, uniquement si nécessaire
   if (blocked || missingOf(product).length) {
