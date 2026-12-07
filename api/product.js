@@ -6,6 +6,16 @@ import { extractProduct, looksBlocked } from '../lib/extract.js';
 import { fetchDirect, fetchZyte } from '../lib/fetchPage.js';
 import { partenaireDe, chercherDansCatalogue, lienAffilie } from '../lib/catalogue.js';
 
+// Diagnostic : indique seulement le TYPE de clé Supabase configurée (jamais sa valeur)
+function typeCle() {
+  const k = (process.env.SUPABASE_SERVICE_KEY || '').trim();
+  if (!k) return 'absente';
+  if (k.startsWith('sb_secret_')) return 'secrète (ok)';
+  if (k.startsWith('sb_publishable_')) return 'publishable (mauvaise clé)';
+  if (k.startsWith('eyJ')) { try { return 'jwt ' + JSON.parse(Buffer.from(k.split('.')[1], 'base64').toString()).role; } catch { return 'jwt illisible'; } }
+  return 'format inconnu';
+}
+
 const missingOf = (p) => ['title', 'image', 'price'].filter((k) => p[k] == null || p[k] === '');
 
 export default async function handler(req, res) {
@@ -51,7 +61,7 @@ export default async function handler(req, res) {
   const blocked = looksBlocked(d.status, d.html);
   let product = blocked ? { title: null, image: null, price: null, currency: null } : extractProduct(d.html, d.finalUrl);
   let source = blocked ? null : 'direct';
-  let detail = { httpStatus: d.status, blocked, parsedFrom: product.sources || [], error: d.error, catalogue: partenaire ? 'partenaire' : (catalogueErreur || (process.env.SUPABASE_URL ? 'non partenaire' : 'SUPABASE_URL absente')) };
+  let detail = { httpStatus: d.status, blocked, parsedFrom: product.sources || [], error: d.error, catalogue: partenaire ? 'partenaire' : (catalogueErreur || (process.env.SUPABASE_URL ? 'non partenaire, clé : ' + typeCle() : 'SUPABASE_URL absente')) };
 
   // 2. Service anti-bot en secours, uniquement si nécessaire
   if (blocked || missingOf(product).length) {
