@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import handler from '../api/product.js';
+const mk = () => { const r = { h: {}, setHeader(k, v) { this.h[k] = v; }, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } }; return r; };
+globalThis.fetch = async (u) => ({ status: 200, url: u, text: async () => `<html><head><meta property="og:site_name" content="Jukki"><script type="application/ld+json">{"@type":"Product","name":"Nid","image":"https://j/i.jpg","offers":{"price":"34.99","priceCurrency":"EUR"}}</script></head><body>${'x'.repeat(1000)}</body></html>` });
+let res = mk(); await handler({ query: { url: 'https://jukki.fr/shop/nid/?gclid=1' }, headers: {} }, res);
+assert.equal(res.body.ok, true); assert.equal(res.body.price, 34.99); assert.equal(res.body.merchant, 'Jukki'); assert.equal(res.body.url, 'https://jukki.fr/shop/nid/');
+assert.match(res.h['Cache-Control'], /s-maxage=604800/);
+globalThis.fetch = async (u) => ({ status: 403, url: u, text: async () => 'blocked' });
+res = mk(); await handler({ query: { url: 'https://www.laredoute.fr/ppdp/prod-1.aspx' }, headers: {} }, res);
+assert.equal(res.body.ok, false); assert.equal(res.body.source, 'none'); assert.equal(res.body.merchant, 'La Redoute'); assert.deepEqual(res.body.missing, ['title','image','price']);
+res = mk(); await handler({ query: { url: 'https://amzn.to/x' }, headers: {} }, res);
+assert.equal(res.body.source, 'amazon_api');
+res = mk(); await handler({ query: { url: 'Vinted' }, headers: {} }, res); assert.equal(res.code, 400);
+console.log('Handler OK');
